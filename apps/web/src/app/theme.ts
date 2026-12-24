@@ -1,6 +1,7 @@
 import { createTheme } from '@mui/material/styles';
+import { themeBackground } from '../lib/theme-colors';
 
-export const themeBackground = '#12110F';
+export { themeBackground };
 
 export const theme = createTheme({
   palette: {

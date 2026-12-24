@@ -1,5 +1,6 @@
 import { AppBar, Container, Toolbar, Typography } from '@mui/material';
 import type { ReactNode } from 'react';
+import { InstallButton } from './InstallButton';
 
 export function AppShell({ children }: { children: ReactNode }) {
   return (
@@ -14,6 +15,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           >
             Local-first items
           </Typography>
+          <InstallButton />
         </Toolbar>
       </AppBar>
       <Container
