@@ -1,4 +1,7 @@
-import type { WebStorageLike } from '@branz/local-first/settings';
+import {
+  isSettingsError,
+  type WebStorageLike,
+} from '@branz/local-first/settings';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defaultSettings } from '../../core/settings';
 import { SETTINGS_KEY, createBrowserSettingsStore } from './settings-store';
@@ -23,6 +26,15 @@ function createFakeStorage(initial: Record<string, string> = {}): FakeStorage {
       values.delete(key);
     },
   };
+}
+
+function captureError(work: () => unknown): unknown {
+  try {
+    work();
+  } catch (error) {
+    return error;
+  }
+  throw new Error('Expected operation to throw');
 }
 
 describe('browser settings store', () => {
@@ -70,35 +82,41 @@ describe('browser settings store', () => {
 
   it('propagates write failures when storage is blocked', () => {
     const storage = createFakeStorage();
+    const cause = new Error('quota exceeded');
     storage.setItem = () => {
-      throw new Error('quota exceeded');
+      throw cause;
     };
     const store = createBrowserSettingsStore({ storage });
 
-    expect(() => store.write(defaultSettings)).toThrow('quota exceeded');
+    const error = captureError(() => store.write(defaultSettings));
+    expect(isSettingsError(error)).toBe(true);
+    expect(error).toMatchObject({ reason: 'storage-write', cause });
   });
 
   it('reads defaults and throws writes when localStorage is unavailable', () => {
     const store = createBrowserSettingsStore();
 
     expect(store.read()).toEqual(defaultSettings);
-    expect(() => store.write({ showArchivedByDefault: true })).toThrow(
-      'localStorage is not available',
+    const error = captureError(() =>
+      store.write({ showArchivedByDefault: true }),
     );
+    expect(error).toMatchObject({ reason: 'storage-unavailable' });
   });
 
   it('reads defaults and throws writes when localStorage access is blocked', () => {
+    const cause = new Error('security blocked');
     vi.stubGlobal('window', {
       get localStorage() {
-        throw new Error('security blocked');
+        throw cause;
       },
     });
     const store = createBrowserSettingsStore();
 
     expect(store.read()).toEqual(defaultSettings);
-    expect(() => store.write({ showArchivedByDefault: true })).toThrow(
-      'security blocked',
+    const error = captureError(() =>
+      store.write({ showArchivedByDefault: true }),
     );
+    expect(error).toMatchObject({ reason: 'storage-unavailable', cause });
   });
 
   it('resets back to defaults', () => {
