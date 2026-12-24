@@ -12,7 +12,7 @@
   },
   "dependencies": {
     "@branz/contracts": "*",
-    "@branz/local-first": "git+https://github.com/colefranz/local-first.git#83162ca55898925ce728d2cd348ecda8a9a3e97c",
+    "@branz/local-first": "git+https://github.com/colefranz/local-first.git#2062078941465ed6462924c542fea40c967e9d01",
     "@emotion/cache": "^11.14.0",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",

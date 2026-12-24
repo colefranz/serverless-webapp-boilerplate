@@ -2,6 +2,7 @@ import type { StorageSnapshot } from '@branz/contracts';
 import {
   createFileSnapshotReader as createPackageFileSnapshotReader,
   createFileSnapshotWriter as createPackageFileSnapshotWriter,
+  downloadTextFile,
   type SaveTextFile,
 } from '@branz/local-first/backup';
 import { APP_ERROR_CODES, AppError } from '../app-error';
@@ -15,24 +16,6 @@ export const INVALID_BACKUP_JSON_MESSAGE = 'This file is not valid JSON.';
 
 export const FILE_READ_ERROR =
   'The backup file could not be read. Please try again.';
-
-export function downloadTextFile(
-  filename: string,
-  mimeType: string,
-  contents: string,
-): void {
-  const blob = new Blob([contents], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => {
-    URL.revokeObjectURL(url);
-  }, 0);
-}
 
 export interface SnapshotFileWriterOptions {
   readonly filename?: string;
