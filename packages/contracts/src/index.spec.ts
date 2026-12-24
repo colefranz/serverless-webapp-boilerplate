@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   STORAGE_SNAPSHOT_VERSION,
+  itemDraftSchema,
   itemRecordSchema,
   storageSnapshotSchema,
 } from './index.js';
@@ -46,6 +47,33 @@ describe('itemRecordSchema', () => {
     expect(() =>
       itemRecordSchema.parse({ ...validItem, createdAt: 'yesterday' }),
     ).toThrow();
+  });
+});
+
+describe('itemDraftSchema', () => {
+  it('trims the name and defaults notes', () => {
+    expect(itemDraftSchema.parse({ name: '  Draft  ' })).toEqual({
+      name: 'Draft',
+      notes: '',
+    });
+  });
+
+  it('keeps provided notes', () => {
+    expect(itemDraftSchema.parse({ name: 'Draft', notes: 'details' })).toEqual({
+      name: 'Draft',
+      notes: 'details',
+    });
+  });
+
+  it('rejects blank names', () => {
+    expect(() => itemDraftSchema.parse({ name: '   ' })).toThrow();
+  });
+
+  it('rejects names longer than 200 characters', () => {
+    expect(() => itemDraftSchema.parse({ name: 'x'.repeat(201) })).toThrow();
+    expect(itemDraftSchema.parse({ name: 'x'.repeat(200) }).name).toHaveLength(
+      200,
+    );
   });
 });
 

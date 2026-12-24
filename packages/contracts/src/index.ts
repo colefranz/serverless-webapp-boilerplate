@@ -10,6 +10,13 @@ export const itemRecordSchema = z.object({
 });
 export type ItemRecord = z.infer<typeof itemRecordSchema>;
 
+export const itemDraftSchema = itemRecordSchema.pick({
+  name: true,
+  notes: true,
+});
+export type ItemDraftInput = z.input<typeof itemDraftSchema>;
+export type ItemDraft = z.output<typeof itemDraftSchema>;
+
 export const STORAGE_SNAPSHOT_VERSION = 1;
 
 export const storageSnapshotSchema = z.object({
