@@ -39,6 +39,7 @@ export interface SnapshotReplaceOptions {
 export type WriteOrigin = 'local' | 'remote';
 
 export interface StorageWriteEvent {
+  readonly stores: readonly string[];
   readonly origin: WriteOrigin;
 }
 

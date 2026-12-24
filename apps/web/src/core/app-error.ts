@@ -1,5 +1,6 @@
 export const APP_ERROR_CODES = {
   fileRead: 'file-read',
+  fileWrite: 'file-write',
   invalidJson: 'invalid-json',
   invalidSnapshot: 'invalid-snapshot',
   emptyTransferCode: 'empty-transfer-code',

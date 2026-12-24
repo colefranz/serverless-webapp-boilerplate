@@ -131,7 +131,7 @@ describe('indexed-db storage', () => {
     expect(await storage.snapshot.readAll()).toEqual({
       items: [V1_ITEMS_FIXTURE[0]],
     });
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
   });
 
   it('rolls back failed item writes atomically without notifying', async () => {
@@ -158,7 +158,7 @@ describe('indexed-db storage', () => {
       await writer.put(V1_ITEMS_FIXTURE[0]!);
       await writer.put(V1_ITEMS_FIXTURE[1]!);
     });
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
 
     await storage.items.read((reader) => reader.list());
     await storage.snapshot.readAll();
@@ -172,7 +172,7 @@ describe('indexed-db storage', () => {
       })
       .catch(() => undefined);
 
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
   });
 
   it('exposes an injected monotonic clock reflected in records', async () => {
@@ -237,7 +237,10 @@ describe('indexed-db storage', () => {
       { origin: 'remote' },
     );
 
-    expect(events).toEqual([{ origin: 'local' }, { origin: 'remote' }]);
+    expect(events).toEqual([
+      { stores: ['items'], origin: 'local' },
+      { stores: ['items'], origin: 'remote' },
+    ]);
   });
 
   it('preserves the prior snapshot and emits no event when replacement fails', async () => {
@@ -245,7 +248,7 @@ describe('indexed-db storage', () => {
     const events = collectWrites(storage);
     const [active, deleted] = V1_ITEMS_FIXTURE;
     await storage.snapshot.replaceAll({ items: [active!] });
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
 
     const originalPut = IDBObjectStore.prototype.put;
     let putCalls = 0;
@@ -271,7 +274,7 @@ describe('indexed-db storage', () => {
     expect(putSpy).toHaveBeenCalledTimes(2);
     putSpy.mockRestore();
     expect(await storage.snapshot.readAll()).toEqual({ items: [active!] });
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
   });
 
   it('emits both origins for overlapping remote replace and local write', async () => {
@@ -282,10 +285,10 @@ describe('indexed-db storage', () => {
     const release = deferred();
     const originalReplaceStores = database.replaceStores.bind(database);
     vi.spyOn(database, 'replaceStores').mockImplementation(
-      async (stores, contents) => {
+      async (stores, contents, options) => {
         entered.resolve();
         await release.promise;
-        return originalReplaceStores(stores, contents);
+        return originalReplaceStores(stores, contents, options);
       },
     );
 
@@ -295,12 +298,15 @@ describe('indexed-db storage', () => {
     );
     await entered.promise;
     await storage.items.write((writer) => writer.put(active!));
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
 
     release.resolve();
     await replace;
 
-    expect(events).toEqual([{ origin: 'local' }, { origin: 'remote' }]);
+    expect(events).toEqual([
+      { stores: ['items'], origin: 'local' },
+      { stores: ['items'], origin: 'remote' },
+    ]);
   });
 
   it('isolates listener failures and supports unsubscribe', async () => {

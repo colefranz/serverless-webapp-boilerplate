@@ -135,15 +135,16 @@ describe('app database physical contract', () => {
     expect(result.all.some((item) => item.deletedAt !== null)).toBe(true);
   });
 
-  it('rejects malformed stored records through the read codec', async () => {
+  it('rejects malformed records through the write codec', async () => {
     const database = createTestDatabase({ databaseName: databaseName() });
     const malformed = { ...V1_ITEMS_FIXTURE[0], createdAt: 'yesterday' };
 
-    await database.write(['items'], (stores) => stores.items.put(malformed));
-
     await expect(
-      database.read(['items'], (stores) => stores.items.get(malformed.id)),
+      database.write(['items'], (stores) => stores.items.put(malformed)),
     ).rejects.toThrow();
+    expect(
+      await database.read(['items'], (stores) => stores.items.getAll()),
+    ).toEqual([]);
   });
 
   it('exposes injected clock, monotonic timestamps, and injected ids', () => {

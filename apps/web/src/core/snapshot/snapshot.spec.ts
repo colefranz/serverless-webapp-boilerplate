@@ -457,7 +457,7 @@ describe('snapshot service', () => {
     expect(outcome).toEqual({
       counts: { items: 2, active: 1, archived: 1 },
     });
-    expect(events).toEqual([{ origin: 'remote' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'remote' }]);
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatchObject({
       snapshot: {
@@ -476,7 +476,10 @@ describe('snapshot service', () => {
     await service.apply(makeSnapshot([item(ID_D, { name: 'Second' })]));
 
     expect(applied).toHaveLength(1);
-    expect(events).toEqual([{ origin: 'remote' }, { origin: 'remote' }]);
+    expect(events).toEqual([
+      { stores: ['items'], origin: 'remote' },
+      { stores: ['items'], origin: 'remote' },
+    ]);
   });
 
   it('isolates listener failures so apply resolves, commits, and runs later listeners', async () => {
@@ -500,7 +503,7 @@ describe('snapshot service', () => {
       snapshot: incoming,
       outcome: { counts: { items: 1, active: 1, archived: 0 } },
     });
-    expect(events).toEqual([{ origin: 'remote' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'remote' }]);
     expect(await storage.snapshot.readAll()).toEqual({ items: incoming.items });
   });
 

@@ -1,4 +1,4 @@
-import { createTransferCodec } from '@branz/local-first/backup';
+import { createTransferCodec, isBackupError } from '@branz/local-first/backup';
 import { APP_ERROR_CODES, AppError } from '../app-error';
 
 export const SNAPSHOT_TRANSFER_PREFIX = 'lfb1.';
@@ -30,11 +30,14 @@ export async function decodeSnapshotTransferCode(
   }
   try {
     return await codec.decode(code);
-  } catch {
-    throw new AppError(
-      INVALID_TRANSFER_MESSAGE,
-      APP_ERROR_CODES.invalidTransferCode,
-    );
+  } catch (error) {
+    if (isBackupError(error) && error.reason === 'invalid-transfer-code') {
+      throw new AppError(
+        INVALID_TRANSFER_MESSAGE,
+        APP_ERROR_CODES.invalidTransferCode,
+      );
+    }
+    throw error;
   }
 }
 

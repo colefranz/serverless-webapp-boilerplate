@@ -82,7 +82,7 @@ describe('items service', () => {
       deletedAt: null,
     });
     expect(await items.get(created.id)).toEqual(created);
-    expect(events).toEqual([{ origin: 'local' }]);
+    expect(events).toEqual([{ stores: ['items'], origin: 'local' }]);
   });
 
   it('lists by updated order and excludes tombstones from listActive', async () => {

@@ -5,7 +5,8 @@ import {
   downloadTextFile,
   type SaveTextFile,
 } from '@branz/local-first/backup';
-import { APP_ERROR_CODES, AppError } from '../app-error';
+import { APP_ERROR_CODES } from '../app-error';
+import { toAppError } from './errors';
 import type { SaveSnapshotFile, SnapshotReader, SnapshotWriter } from './types';
 
 export const SNAPSHOT_FILENAME = 'local-first-boilerplate-snapshot.json';
@@ -17,6 +18,9 @@ export const INVALID_BACKUP_JSON_MESSAGE = 'This file is not valid JSON.';
 export const FILE_READ_ERROR =
   'The backup file could not be read. Please try again.';
 
+export const FILE_WRITE_ERROR =
+  'The backup file could not be saved. Please try again.';
+
 export interface SnapshotFileWriterOptions {
   readonly filename?: string;
   readonly save?: SaveSnapshotFile;
@@ -25,21 +29,11 @@ export interface SnapshotFileWriterOptions {
 export function createFileSnapshotReader(file: {
   text(): Promise<string>;
 }): SnapshotReader {
-  const delegate = createPackageFileSnapshotReader(
-    {
-      async text() {
-        try {
-          return await file.text();
-        } catch {
-          throw new AppError(FILE_READ_ERROR, APP_ERROR_CODES.fileRead);
-        }
-      },
-    },
-    {
-      invalidJsonMessage: INVALID_BACKUP_JSON_MESSAGE,
-      carriesSecrets: true,
-    },
-  );
+  const delegate = createPackageFileSnapshotReader(file, {
+    invalidJsonMessage: INVALID_BACKUP_JSON_MESSAGE,
+    readErrorMessage: FILE_READ_ERROR,
+    carriesSecrets: true,
+  });
 
   return {
     carriesSecrets: delegate.carriesSecrets,
@@ -47,13 +41,7 @@ export function createFileSnapshotReader(file: {
       try {
         return await delegate.readRaw();
       } catch (error) {
-        if (error instanceof AppError) {
-          throw error;
-        }
-        throw new AppError(
-          INVALID_BACKUP_JSON_MESSAGE,
-          APP_ERROR_CODES.invalidJson,
-        );
+        throw toAppError(error, FILE_READ_ERROR, APP_ERROR_CODES.fileRead);
       }
     },
   };
@@ -64,11 +52,22 @@ export function createFileSnapshotWriter(
 ): SnapshotWriter {
   const { filename = SNAPSHOT_FILENAME, save = downloadTextFile } = options;
   const saveFile: SaveTextFile = save;
-
-  return createPackageFileSnapshotWriter<StorageSnapshot>({
+  const delegate = createPackageFileSnapshotWriter<StorageSnapshot>({
     filename,
     mimeType: SNAPSHOT_MIME_TYPE,
     save: saveFile,
+    writeErrorMessage: FILE_WRITE_ERROR,
     carriesSecrets: true,
   });
+
+  return {
+    carriesSecrets: delegate.carriesSecrets,
+    async writeRaw(snapshot) {
+      try {
+        await delegate.writeRaw(snapshot);
+      } catch (error) {
+        throw toAppError(error, FILE_WRITE_ERROR, APP_ERROR_CODES.fileWrite);
+      }
+    },
+  };
 }
