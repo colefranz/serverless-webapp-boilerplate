@@ -8,7 +8,10 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { invalidatesItemsOnWrite } from './query-sync';
+import {
+  invalidatesItemsOnSnapshotApplied,
+  invalidatesItemsOnWrite,
+} from './query-sync';
 import {
   StorageUnavailableError,
   ensureStorageReady,
@@ -36,7 +39,8 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    let unsubscribe: (() => void) | undefined;
+    let unsubscribeWrites: (() => void) | undefined;
+    let unsubscribeApplied: (() => void) | undefined;
 
     void (async () => {
       try {
@@ -45,7 +49,14 @@ export function StorageProvider({ children }: { children: ReactNode }) {
         if (cancelled) {
           return;
         }
-        unsubscribe = invalidatesItemsOnWrite(runtime.storage, queryClient);
+        unsubscribeWrites = invalidatesItemsOnWrite(
+          runtime.storage,
+          queryClient,
+        );
+        unsubscribeApplied = invalidatesItemsOnSnapshotApplied(
+          runtime.snapshot,
+          queryClient,
+        );
         setState({ status: 'ready', runtime });
       } catch (error) {
         if (cancelled) {
@@ -57,7 +68,8 @@ export function StorageProvider({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
-      unsubscribe?.();
+      unsubscribeWrites?.();
+      unsubscribeApplied?.();
     };
   }, [queryClient]);
 

@@ -1,10 +1,15 @@
 import { createItemsService, type ItemsService } from '../../core/items';
+import {
+  createSnapshotService,
+  type SnapshotService,
+} from '../../core/snapshot';
 import type { Storage } from '../../core/storage';
 import { createIndexedDbStorage } from '../../core/storage/indexed-db/storage';
 
 export interface StorageRuntime {
   readonly storage: Storage;
   readonly items: ItemsService;
+  readonly snapshot: SnapshotService;
 }
 
 export class StorageUnavailableError extends Error {
@@ -25,7 +30,11 @@ export function createRuntime(
 ): StorageRuntime {
   assertIndexedDbAvailable();
   const storage = factory();
-  return { storage, items: createItemsService(storage) };
+  return {
+    storage,
+    items: createItemsService(storage),
+    snapshot: createSnapshotService(storage),
+  };
 }
 
 export async function ensureStorageReady(

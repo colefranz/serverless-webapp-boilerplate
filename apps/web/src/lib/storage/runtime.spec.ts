@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import { STORAGE_SNAPSHOT_VERSION } from '@branz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Storage } from '../../core/storage';
 import { createAppDatabase } from '../../core/storage/indexed-db/database';
@@ -57,18 +58,23 @@ describe('storage runtime', () => {
     expect(second).toBe(first);
     expect(second.storage).toBe(first.storage);
     expect(second.items).toBe(first.items);
+    expect(second.snapshot).toBe(first.snapshot);
   });
 
-  it('wires the items service to the injected storage factory result', async () => {
+  it('wires the items and snapshot services to the injected storage factory result', async () => {
     const storage = trackStorage();
     const runtime = createRuntime(() => storage);
 
     const created = await runtime.items.create({ name: 'Runtime item' });
+    const exported = await runtime.snapshot.exportLocal();
 
     expect(runtime.storage).toBe(storage);
     expect(
       await runtime.storage.items.read((reader) => reader.get(created.id)),
     ).toEqual(created);
+    expect(exported.version).toBe(STORAGE_SNAPSHOT_VERSION);
+    expect(exported.items).toEqual([created]);
+    expect(exported.exportedAt).toEqual(expect.any(String));
   });
 
   it('resolves ensureStorageReady after a successful storage probe', async () => {
