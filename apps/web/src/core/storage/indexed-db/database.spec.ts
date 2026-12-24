@@ -1,18 +1,49 @@
 import 'fake-indexeddb/auto';
 import { itemRecordSchema } from '@branz/contracts';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   DATABASE_NAME,
   DATABASE_VERSION,
   ITEMS_BY_UPDATED_INDEX,
   ITEMS_STORE,
   createAppDatabase,
+  type AppDatabaseOptions,
 } from './database';
 import { V1_ITEMS_FIXTURE, V1_SCHEMA_FIXTURE } from './v1-fixture';
+
+const databaseNames = new Set<string>();
+const openDatabases: Array<ReturnType<typeof createAppDatabase>> = [];
 
 function databaseName(): string {
   return `local-first-boilerplate-test-${crypto.randomUUID()}`;
 }
+
+function destroyDatabase(name: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () =>
+      reject(request.error ?? new Error(`Failed to delete ${name}`));
+  });
+}
+
+function createTestDatabase(options: AppDatabaseOptions = {}) {
+  const name = options.databaseName ?? databaseName();
+  const database = createAppDatabase({ ...options, databaseName: name });
+  databaseNames.add(name);
+  openDatabases.push(database);
+  return database;
+}
+
+afterEach(async () => {
+  for (const database of openDatabases.splice(0)) {
+    database.close();
+  }
+  for (const name of databaseNames) {
+    await destroyDatabase(name);
+  }
+  databaseNames.clear();
+});
 
 function sorted<T extends { id: string }>(records: readonly T[]): T[] {
   return [...records].sort((left, right) => left.id.localeCompare(right.id));
@@ -64,7 +95,7 @@ describe('app database physical contract', () => {
     expect([ITEMS_BY_UPDATED_INDEX]).toEqual(['by_updated']);
 
     const name = databaseName();
-    const database = createAppDatabase({ databaseName: name });
+    const database = createTestDatabase({ databaseName: name });
     await database.read(['items'], (stores) => stores.items.count());
 
     const schema = await openDatabaseSchema(name);
@@ -72,7 +103,6 @@ describe('app database physical contract', () => {
       version: V1_SCHEMA_FIXTURE.version,
       stores: V1_SCHEMA_FIXTURE.stores,
     });
-    database.close();
   });
 
   it('round-trips fixture records with tombstones and the by_updated index', async () => {
@@ -81,14 +111,14 @@ describe('app database physical contract', () => {
     }
 
     const name = databaseName();
-    const database = createAppDatabase({ databaseName: name });
+    const database = createTestDatabase({ databaseName: name });
     await database.write(['items'], async (stores) => {
       for (const item of V1_ITEMS_FIXTURE) {
         await stores.items.put(item);
       }
     });
 
-    const reader = createAppDatabase({ databaseName: name });
+    const reader = createTestDatabase({ databaseName: name });
     const result = await reader.read(['items'], async (stores) => ({
       all: await stores.items.getAll(),
       byId: await stores.items.get(V1_ITEMS_FIXTURE[0].id),
@@ -103,13 +133,10 @@ describe('app database physical contract', () => {
       ),
     );
     expect(result.all.some((item) => item.deletedAt !== null)).toBe(true);
-
-    database.close();
-    reader.close();
   });
 
   it('rejects malformed stored records through the read codec', async () => {
-    const database = createAppDatabase({ databaseName: databaseName() });
+    const database = createTestDatabase({ databaseName: databaseName() });
     const malformed = { ...V1_ITEMS_FIXTURE[0], createdAt: 'yesterday' };
 
     await database.write(['items'], (stores) => stores.items.put(malformed));
@@ -117,12 +144,11 @@ describe('app database physical contract', () => {
     await expect(
       database.read(['items'], (stores) => stores.items.get(malformed.id)),
     ).rejects.toThrow();
-    database.close();
   });
 
   it('exposes injected clock, monotonic timestamps, and injected ids', () => {
     const fixed = new Date('2026-12-01T10:00:00.000Z');
-    const database = createAppDatabase({
+    const database = createTestDatabase({
       databaseName: databaseName(),
       now: () => fixed,
       createId: () => 'fixed-id',
@@ -135,35 +161,10 @@ describe('app database physical contract', () => {
   });
 
   it('generates uuid ids by default', () => {
-    const database = createAppDatabase({ databaseName: databaseName() });
+    const database = createTestDatabase({ databaseName: databaseName() });
 
     expect(database.clock.createId()).toMatch(
       /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
     );
-  });
-
-  it('notifies once per committed write and never for reads or rollbacks', async () => {
-    const onWrite = vi.fn();
-    const database = createAppDatabase({
-      databaseName: databaseName(),
-      onWrite,
-    });
-
-    await database.write(['items'], (stores) =>
-      stores.items.put(V1_ITEMS_FIXTURE[0]),
-    );
-    await database.read(['items'], (stores) => stores.items.getAll());
-    await database
-      .write(['items'], async (stores) => {
-        await stores.items.put(V1_ITEMS_FIXTURE[1]);
-        throw new Error('rollback');
-      })
-      .catch(() => undefined);
-
-    expect(onWrite).toHaveBeenCalledOnce();
-    expect(
-      await database.read(['items'], (stores) => stores.items.getAll()),
-    ).toEqual([V1_ITEMS_FIXTURE[0]]);
-    database.close();
   });
 });

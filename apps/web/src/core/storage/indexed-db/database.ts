@@ -18,7 +18,6 @@ export interface AppDatabaseOptions {
   readonly databaseName?: string;
   readonly now?: () => Date;
   readonly createId?: () => string;
-  readonly onWrite?: () => void;
 }
 
 export function defineAppDatabase(
@@ -49,6 +48,5 @@ export function createAppDatabase(
   return createDatabase(defineAppDatabase(options.databaseName), {
     now: options.now,
     createId: options.createId,
-    onWrite: options.onWrite,
   });
 }
