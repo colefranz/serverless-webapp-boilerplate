@@ -1,4 +1,5 @@
 import { createTransferCodec } from '@branz/local-first/backup';
+import { APP_ERROR_CODES, AppError } from '../app-error';
 
 export const SNAPSHOT_TRANSFER_PREFIX = 'lfb1.';
 
@@ -22,9 +23,19 @@ export async function decodeSnapshotTransferCode(
   code: string,
 ): Promise<unknown> {
   if (!code.trim()) {
-    throw new Error(EMPTY_TRANSFER_MESSAGE);
+    throw new AppError(
+      EMPTY_TRANSFER_MESSAGE,
+      APP_ERROR_CODES.emptyTransferCode,
+    );
   }
-  return codec.decode(code);
+  try {
+    return await codec.decode(code);
+  } catch {
+    throw new AppError(
+      INVALID_TRANSFER_MESSAGE,
+      APP_ERROR_CODES.invalidTransferCode,
+    );
+  }
 }
 
 export const snapshotTransferCodec = {

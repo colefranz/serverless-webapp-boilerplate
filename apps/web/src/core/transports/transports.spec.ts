@@ -1,10 +1,11 @@
 import type { StorageSnapshot } from '@branz/contracts';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  CLIPBOARD_EMPTY_ERROR,
   CLIPBOARD_READ_ERROR,
   CLIPBOARD_UNAVAILABLE_ERROR,
+  CLIPBOARD_WRITE_ERROR,
   EMPTY_TRANSFER_MESSAGE,
+  FILE_READ_ERROR,
   INVALID_BACKUP_JSON_MESSAGE,
   INVALID_TRANSFER_MESSAGE,
   SNAPSHOT_FILENAME,
@@ -33,6 +34,7 @@ const snapshot: StorageSnapshot = {
 };
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -76,26 +78,35 @@ describe('clipboard transport', () => {
     await expect(transport.readRaw()).resolves.toEqual(snapshot);
   });
 
-  it('reports read, empty, invalid, and unavailable clipboard errors', async () => {
+  it('preserves transfer code decode errors and wraps clipboard access failures', async () => {
     const denied = createClipboardTransport({
       readText: async () => {
         throw new Error('denied');
       },
       writeText: async () => undefined,
     });
-    await expect(denied.readRaw()).rejects.toThrow(CLIPBOARD_READ_ERROR);
+    await expect(denied.readRaw()).rejects.toMatchObject({
+      message: CLIPBOARD_READ_ERROR,
+      code: 'clipboard-read',
+    });
 
     const empty = createClipboardTransport({
       readText: async () => '   ',
       writeText: async () => undefined,
     });
-    await expect(empty.readRaw()).rejects.toThrow(CLIPBOARD_EMPTY_ERROR);
+    await expect(empty.readRaw()).rejects.toMatchObject({
+      message: EMPTY_TRANSFER_MESSAGE,
+      code: 'empty-transfer-code',
+    });
 
     const invalid = createClipboardTransport({
       readText: async () => 'not a code',
       writeText: async () => undefined,
     });
-    await expect(invalid.readRaw()).rejects.toThrow(INVALID_TRANSFER_MESSAGE);
+    await expect(invalid.readRaw()).rejects.toMatchObject({
+      message: INVALID_TRANSFER_MESSAGE,
+      code: 'invalid-transfer-code',
+    });
 
     vi.stubGlobal('navigator', undefined);
     const unavailable = createClipboardTransport();
@@ -133,6 +144,20 @@ describe('clipboard transport', () => {
       CLIPBOARD_UNAVAILABLE_ERROR,
     );
   });
+
+  it('wraps clipboard write failures in a friendly error', async () => {
+    const failed = createClipboardTransport({
+      readText: async () => '',
+      writeText: async () => {
+        throw new Error('NotAllowedError: Write permission denied.');
+      },
+    });
+
+    await expect(failed.writeRaw(snapshot)).rejects.toMatchObject({
+      message: CLIPBOARD_WRITE_ERROR,
+      code: 'clipboard-write',
+    });
+  });
 });
 
 describe('file transport', () => {
@@ -148,6 +173,16 @@ describe('file transport', () => {
     await expect(invalid.readRaw()).rejects.toThrow(
       INVALID_BACKUP_JSON_MESSAGE,
     );
+
+    const unreadable = createFileSnapshotReader({
+      text: async () => {
+        throw new Error('NotReadableError: file blocked.');
+      },
+    });
+    await expect(unreadable.readRaw()).rejects.toMatchObject({
+      message: FILE_READ_ERROR,
+      code: 'file-read',
+    });
   });
 
   it('writes pretty JSON with the app filename, MIME type, and secret capability', async () => {
@@ -163,5 +198,42 @@ describe('file transport', () => {
       'application/json',
       JSON.stringify(snapshot, null, 2),
     );
+  });
+
+  it('defers object URL revocation when saving with the default download helper', async () => {
+    vi.useFakeTimers();
+    const link = {
+      href: '',
+      download: '',
+      click: vi.fn(),
+      remove: vi.fn(),
+    };
+    const appendChild = vi.fn();
+    const createElement = vi.fn(() => link);
+    vi.stubGlobal('document', { createElement, body: { appendChild } });
+    const createObjectURL = vi.fn<(blob: Blob) => string>(
+      () => 'blob:snapshot',
+    );
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
+
+    const writer = createFileSnapshotWriter();
+    await writer.writeRaw(snapshot);
+
+    expect(createElement).toHaveBeenCalledWith('a');
+    expect(link.href).toBe('blob:snapshot');
+    expect(link.download).toBe(SNAPSHOT_FILENAME);
+    expect(appendChild).toHaveBeenCalledWith(link);
+    expect(link.click).toHaveBeenCalledOnce();
+    expect(link.remove).toHaveBeenCalledOnce();
+    const [blob] = createObjectURL.mock.calls[0]!;
+    expect(blob).toBeInstanceOf(Blob);
+    expect(blob.type).toBe('application/json');
+    expect(await blob.text()).toBe(JSON.stringify(snapshot, null, 2));
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:snapshot');
   });
 });

@@ -9,6 +9,7 @@ import {
   type SnapshotEvents,
   type SnapshotTransportCapability,
 } from '@branz/local-first/backup';
+import { APP_ERROR_CODES, AppError } from '../app-error';
 import type { Storage } from '../storage';
 
 export type { SnapshotTransportCapability };
@@ -23,6 +24,8 @@ export const FUTURE_SNAPSHOT_ERROR =
 
 export interface SnapshotCounts {
   readonly items: number;
+  readonly active: number;
+  readonly archived: number;
 }
 
 export interface SnapshotChanges {
@@ -81,11 +84,11 @@ export interface SnapshotValidationOptions {
   readonly now?: Date;
 }
 
-export class InvalidSnapshotError extends Error {
+export class InvalidSnapshotError extends AppError {
   constructor(
     message = 'This is not a valid local-first boilerplate snapshot.',
   ) {
-    super(message);
+    super(message, APP_ERROR_CODES.invalidSnapshot);
     this.name = 'InvalidSnapshotError';
   }
 }
@@ -215,7 +218,17 @@ export function reconcileSnapshots(
 }
 
 export function snapshotCounts(snapshot: StorageSnapshot): SnapshotCounts {
-  return { items: snapshot.items.length };
+  let active = 0;
+  for (const item of snapshot.items) {
+    if (item.deletedAt === null) {
+      active += 1;
+    }
+  }
+  return {
+    items: snapshot.items.length,
+    active,
+    archived: snapshot.items.length - active,
+  };
 }
 
 function pickItemForTransport(item: ItemRecord): ItemRecord {

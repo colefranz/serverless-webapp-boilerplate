@@ -385,8 +385,8 @@ describe('snapshot service', () => {
     expect(staged.snapshot).toEqual(
       makeSnapshot([incomingA, shared, added, tombstone]),
     );
-    expect(staged.counts).toEqual({ items: 4 });
-    expect(staged.localCounts).toEqual({ items: 3 });
+    expect(staged.counts).toEqual({ items: 4, active: 3, archived: 1 });
+    expect(staged.localCounts).toEqual({ items: 3, active: 3, archived: 0 });
     expect(staged.changes).toEqual({
       added: 2,
       updated: 1,
@@ -403,8 +403,8 @@ describe('snapshot service', () => {
     const empty = await service.stage(makeSnapshot([]));
 
     expect(empty.snapshot).toEqual(makeSnapshot([]));
-    expect(empty.counts).toEqual({ items: 0 });
-    expect(empty.localCounts).toEqual({ items: 3 });
+    expect(empty.counts).toEqual({ items: 0, active: 0, archived: 0 });
+    expect(empty.localCounts).toEqual({ items: 3, active: 3, archived: 0 });
     expect(empty.changes).toEqual({
       added: 0,
       updated: 0,
@@ -454,7 +454,9 @@ describe('snapshot service', () => {
       makeSnapshot([deleted, liveOld, liveNew]),
     );
 
-    expect(outcome).toEqual({ counts: { items: 2 } });
+    expect(outcome).toEqual({
+      counts: { items: 2, active: 1, archived: 1 },
+    });
     expect(events).toEqual([{ origin: 'remote' }]);
     expect(applied).toHaveLength(1);
     expect(applied[0]).toMatchObject({
@@ -463,7 +465,7 @@ describe('snapshot service', () => {
         exportedAt: '2026-12-01T09:30:00.000Z',
         items: [liveNew, deleted],
       },
-      outcome: { counts: { items: 2 } },
+      outcome: { counts: { items: 2, active: 1, archived: 1 } },
     });
     expect(observedWhileListening).toEqual([liveNew, deleted]);
     expect(await storage.snapshot.readAll()).toEqual({
@@ -489,14 +491,14 @@ describe('snapshot service', () => {
     const incoming = makeSnapshot([item(ID_A, { name: 'Incoming' })]);
 
     await expect(service.apply(incoming)).resolves.toEqual({
-      counts: { items: 1 },
+      counts: { items: 1, active: 1, archived: 0 },
     });
 
     expect(throwing).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledOnce();
     expect(sibling).toHaveBeenCalledWith({
       snapshot: incoming,
-      outcome: { counts: { items: 1 } },
+      outcome: { counts: { items: 1, active: 1, archived: 0 } },
     });
     expect(events).toEqual([{ origin: 'remote' }]);
     expect(await storage.snapshot.readAll()).toEqual({ items: incoming.items });
@@ -567,11 +569,11 @@ describe('snapshot service', () => {
     expect(exported.items).toEqual([updated]);
     expect(service.validate(exported)).toEqual(exported);
     await expect(service.stage(exported)).resolves.toMatchObject({
-      counts: { items: 1 },
+      counts: { items: 1, active: 1, archived: 0 },
       warnings: [],
     });
     await expect(service.apply(exported)).resolves.toEqual({
-      counts: { items: 1 },
+      counts: { items: 1, active: 1, archived: 0 },
     });
     expect(await storage.snapshot.readAll()).toEqual({ items: [updated] });
 
