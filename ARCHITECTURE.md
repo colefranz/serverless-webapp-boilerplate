@@ -12,6 +12,7 @@ Local-first, browser-only static PWA. User records live in IndexedDB behind app-
 - **One base path normalizer.** `apps/web/src/lib/base-path.ts` trims, strips trailing slashes, and guarantees a leading `/`; it is reused by `next.config.ts`, client `withBasePath`, the preview server, and Playwright base URLs.
 - **Tombstones are preserved.** `deletedAt` records survive export and reconciliation so deletes cannot be resurrected.
 - **Storage stays physical.** Domain semantics live in app core modules; transaction callbacks must not await unrelated async work.
+- **IndexedDB physical schema is pinned by fixture.** `V1_SCHEMA_FIXTURE` in `apps/web/src/core/storage/indexed-db/v1-fixture.ts` mirrors the v1 store, key path, and index; schema changes require a new version and fixture.
 
 ## Scope
 
