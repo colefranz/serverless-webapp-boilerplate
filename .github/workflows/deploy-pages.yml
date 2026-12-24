@@ -54,6 +54,9 @@ jobs:
           git config --global url."https://github.com/".insteadOf ssh://git@github.com/
           git config --global --add url."https://github.com/".insteadOf git@github.com:
       - run: npm ci
+      - run: npm run format:check
+      - run: npm run lint -w web
+      - run: npx tsc --noEmit -p apps/web/tsconfig.json
       - run: npm test
 
   e2e:
