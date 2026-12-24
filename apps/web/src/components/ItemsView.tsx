@@ -9,16 +9,19 @@ import {
   Box,
   Button,
   CircularProgress,
+  FormControlLabel,
   List,
   ListItem,
   Paper,
   Stack,
+  Switch,
   TextField,
   Typography,
 } from '@mui/material';
-import { useState, type FormEvent } from 'react';
+import { useId, useState, type FormEvent } from 'react';
 import { ItemsError } from '../core/items';
 import { useItemMutations, useItems } from '../hooks/useItems';
+import { useSettings } from '../lib/settings/settings-context';
 import { useStorageState } from '../lib/storage/storage-context';
 
 function itemsErrorMessage(error: unknown): string {
@@ -53,8 +56,19 @@ function ItemsContent() {
   const [editName, setEditName] = useState('');
   const [editNotes, setEditNotes] = useState('');
   const [actionError, setActionError] = useState<unknown>(null);
+  const archivedPanelId = useId();
   const { data, isPending, error: listError } = useItems();
   const { create, update, softDelete, restore } = useItemMutations();
+  const {
+    settings,
+    update: updateSettings,
+    error: settingsError,
+    hydrated,
+  } = useSettings();
+  const [archivedOverride, setArchivedOverride] = useState<boolean | null>(
+    null,
+  );
+  const archivedExpanded = archivedOverride ?? settings.showArchivedByDefault;
   const items = data ?? [];
   const activeItems = items.filter((item) => item.deletedAt === null);
   const archivedItems = items.filter((item) => item.deletedAt !== null);
@@ -117,6 +131,24 @@ function ItemsContent() {
       {actionError ? (
         <Alert severity="error">{itemsErrorMessage(actionError)}</Alert>
       ) : null}
+
+      {settingsError ? <Alert severity="error">{settingsError}</Alert> : null}
+
+      <FormControlLabel
+        control={
+          <Switch
+            checked={settings.showArchivedByDefault}
+            disabled={!hydrated}
+            onChange={(event) => {
+              setArchivedOverride(null);
+              updateSettings({
+                showArchivedByDefault: event.target.checked,
+              });
+            }}
+          />
+        }
+        label="Expand archived items by default"
+      />
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <form onSubmit={handleCreate}>
@@ -287,16 +319,20 @@ function ItemsContent() {
           </Box>
 
           {archivedItems.length > 0 ? (
-            <Accordion disableGutters>
+            <Accordion
+              disableGutters
+              expanded={archivedExpanded}
+              onChange={(_, expanded) => setArchivedOverride(expanded)}
+            >
               <AccordionSummary
-                id="archived-items-heading"
-                aria-controls="archived-items-content"
+                id={`${archivedPanelId}-header`}
+                aria-controls={`${archivedPanelId}-content`}
               >
                 <Typography component="span" variant="subtitle1">
                   Archived ({archivedItems.length})
                 </Typography>
               </AccordionSummary>
-              <AccordionDetails id="archived-items-content">
+              <AccordionDetails>
                 <List disablePadding aria-label="Archived items">
                   {archivedItems.map((item) => (
                     <ListItem
