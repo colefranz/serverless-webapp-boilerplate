@@ -1,0 +1,23 @@
+{
+  "name": "boilerplate",
+  "private": true,
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "npm run build -w @branz/contracts && concurrently -n contracts,web \"npm run dev -w @branz/contracts\" \"npm run dev -w web\"",
+    "build": "npm run build -w @branz/contracts && npm run build -w web",
+    "test": "npm run build -w @branz/contracts && npm run test -w @branz/contracts && npm run test -w web",
+    "test:e2e": "npm run test:e2e -w web",
+    "format": "prettier --write ."
+  },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "devDependencies": {
+    "concurrently": "^10.0.7",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3"
+  }
+}
