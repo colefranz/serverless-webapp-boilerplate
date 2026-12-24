@@ -6,8 +6,8 @@ import { themeBackground } from './theme';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Local-first boilerplate',
-  description: 'A local-first, browser-only PWA starter',
+  title: 'Local-first items',
+  description: 'A local-first, browser-only item list backed by IndexedDB',
 };
 
 export const viewport: Viewport = {

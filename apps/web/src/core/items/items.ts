@@ -7,7 +7,8 @@ import {
 } from '@branz/contracts';
 import type { Storage } from '../storage';
 
-export type ItemsErrorCode = 'not_found' | 'deleted' | 'invalid';
+export type ItemsErrorCode =
+  'not_found' | 'deleted' | 'not_deleted' | 'invalid';
 
 export class ItemsError extends Error {
   readonly code: ItemsErrorCode;
@@ -61,14 +62,39 @@ function requireActive(item: ItemRecord): ItemRecord {
   return item;
 }
 
+function requireDeleted(item: ItemRecord): ItemRecord {
+  if (item.deletedAt === null) {
+    throw new ItemsError('not_deleted', `Item ${item.id} is not deleted`);
+  }
+  return item;
+}
+
+function compareItemsNewestFirst(left: ItemRecord, right: ItemRecord): number {
+  if (left.updatedAt !== right.updatedAt) {
+    return left.updatedAt < right.updatedAt ? 1 : -1;
+  }
+  if (left.id === right.id) {
+    return 0;
+  }
+  return left.id < right.id ? -1 : 1;
+}
+
+export function sortItemsNewestFirst(
+  items: readonly ItemRecord[],
+): ItemRecord[] {
+  return [...items].sort(compareItemsNewestFirst);
+}
+
 export function createItemsService(storage: Storage): ItemsService {
   const { clock, items: store } = storage;
+  const listSorted = async () =>
+    sortItemsNewestFirst(await store.read((reader) => reader.list()));
 
   return {
-    list: () => store.read((reader) => reader.list()),
+    list: listSorted,
 
     async listActive() {
-      const items = await store.read((reader) => reader.list());
+      const items = await listSorted();
       return items.filter((item) => item.deletedAt === null);
     },
 
@@ -121,10 +147,7 @@ export function createItemsService(storage: Storage): ItemsService {
 
     restore(id) {
       return store.write(async (writer) => {
-        const existing = requireItem(await writer.get(id), id);
-        if (existing.deletedAt === null) {
-          throw new ItemsError('invalid', `Item ${id} is not deleted`);
-        }
+        const existing = requireDeleted(requireItem(await writer.get(id), id));
         const item = parseRecord({
           ...existing,
           updatedAt: clock.nextTimestamp(),

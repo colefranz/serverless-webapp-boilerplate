@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto';
+import type { ItemRecord } from '@branz/contracts';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Storage, StorageWriteEvent } from '../storage';
 import {
@@ -92,9 +93,45 @@ describe('items service', () => {
     const deleted = await items.softDelete(second.id);
     const updatedFirst = await items.update(first.id, { name: 'First edited' });
 
-    expect(await items.list()).toEqual([deleted, updatedFirst]);
+    expect(await items.list()).toEqual([updatedFirst, deleted]);
     expect(await items.listActive()).toEqual([updatedFirst]);
     expect(await items.get(deleted.id)).toEqual(deleted);
+  });
+
+  it('orders newest first with a deterministic id tie-break', async () => {
+    const { storage } = trackStorage();
+    const items = createItemsService(storage);
+    const base = {
+      notes: '',
+      createdAt: '2026-12-01T10:00:00.000Z',
+      deletedAt: null,
+    };
+    const higherId: ItemRecord = {
+      ...base,
+      id: '00000000-0000-4000-8000-000000000002',
+      name: 'Higher id',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const lowerId: ItemRecord = {
+      ...base,
+      id: '00000000-0000-4000-8000-000000000001',
+      name: 'Lower id',
+      updatedAt: '2026-12-01T10:00:00.000Z',
+    };
+    const newest: ItemRecord = {
+      ...base,
+      id: '00000000-0000-4000-8000-000000000003',
+      name: 'Newest',
+      updatedAt: '2026-12-01T11:00:00.000Z',
+    };
+    await storage.items.write(async (writer) => {
+      await writer.put(higherId);
+      await writer.put(lowerId);
+      await writer.put(newest);
+    });
+
+    expect(await items.list()).toEqual([newest, lowerId, higherId]);
+    expect(await items.listActive()).toEqual([newest, lowerId, higherId]);
   });
 
   it('updates an active item preserving createdAt and bumping updatedAt', async () => {
@@ -181,7 +218,7 @@ describe('items service', () => {
     const created = await items.create({ name: 'Item' });
     events.length = 0;
 
-    await expectItemsError(items.restore(created.id), 'invalid');
+    await expectItemsError(items.restore(created.id), 'not_deleted');
     await expectItemsError(items.restore(MISSING_ID), 'not_found');
     expect(events).toEqual([]);
     expect(await items.get(created.id)).toEqual(created);
