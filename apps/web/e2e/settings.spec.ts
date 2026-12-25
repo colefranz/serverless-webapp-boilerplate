@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { openAsUser } from './support';
 
 test('persists the archived expansion setting across reloads', async ({
   page,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
 
   await page
     .getByRole('textbox', { name: 'Name', exact: true })

@@ -10,3 +10,16 @@ export function withBasePath(path: string, basePath = BASE_PATH): string {
   const suffix = path.startsWith('/') ? path : `/${path}`;
   return `${basePath}${suffix}`;
 }
+
+export function stripBasePath(pathname: string, basePath = BASE_PATH): string {
+  if (basePath === '') {
+    return pathname;
+  }
+  if (pathname === basePath) {
+    return '/';
+  }
+  if (pathname.startsWith(`${basePath}/`)) {
+    return pathname.slice(basePath.length);
+  }
+  return pathname;
+}

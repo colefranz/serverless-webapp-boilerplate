@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
+import { openAsUser } from './support';
 
 test('creates an item and keeps it after reload', async ({ page }) => {
-  await page.goto('./');
+  await openAsUser(page);
 
   await page
     .getByRole('textbox', { name: 'Name', exact: true })
@@ -26,7 +27,7 @@ test('creates an item and keeps it after reload', async ({ page }) => {
 });
 
 test('edits an item name and keeps it after reload', async ({ page }) => {
-  await page.goto('./');
+  await openAsUser(page);
 
   await page
     .getByRole('textbox', { name: 'Name', exact: true })
@@ -61,7 +62,7 @@ test('edits an item name and keeps it after reload', async ({ page }) => {
 test('ignores empty or whitespace-only names and keeps the form usable', async ({
   page,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
 
   const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
   const addButton = page.getByRole('button', { name: 'Add item' });
@@ -96,7 +97,7 @@ test('ignores empty or whitespace-only names and keeps the form usable', async (
 });
 
 test('archives an item and restores it', async ({ page }) => {
-  await page.goto('./');
+  await openAsUser(page);
 
   await page
     .getByRole('textbox', { name: 'Name', exact: true })

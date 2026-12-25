@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openAsUser } from './support';
 
 test.use({ serviceWorkers: 'allow' });
 
@@ -43,7 +44,7 @@ test('serves the app offline after the service worker precaches the export', asy
   context,
   page,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
   const heading = page.getByRole('heading', {
     name: 'Local-first items',
     level: 1,
@@ -74,7 +75,7 @@ test('serves the app offline after the service worker precaches the export', asy
         );
         if (!key) return false;
         const cache = await caches.open(key);
-        return Boolean(await cache.match(new URL('./', location.href).href));
+        return Boolean(await cache.match(new URL('../', location.href).href));
       }),
     )
     .toBe(true);
@@ -83,7 +84,7 @@ test('serves the app offline after the service worker precaches the export', asy
     const registration = await navigator.serviceWorker.ready;
     return registration.scope;
   });
-  expect(scope).toBe(new URL('./', page.url()).href);
+  expect(scope).toBe(new URL('../', page.url()).href);
 
   await context.setOffline(true);
   try {

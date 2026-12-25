@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeBasePath, withBasePath } from './base-path';
+import { normalizeBasePath, stripBasePath, withBasePath } from './base-path';
 
 describe('normalizeBasePath', () => {
   it('returns an empty string for empty or root values', () => {
@@ -32,5 +32,30 @@ describe('withBasePath', () => {
     expect(withBasePath('icons/icon.png', '/repo')).toBe(
       '/repo/icons/icon.png',
     );
+  });
+});
+
+describe('stripBasePath', () => {
+  it('leaves paths unchanged without a base path', () => {
+    expect(stripBasePath('/home', '')).toBe('/home');
+  });
+
+  it('maps the base path itself to the root', () => {
+    expect(stripBasePath('/repo', '/repo')).toBe('/');
+  });
+
+  it('removes a matching base path prefix', () => {
+    expect(stripBasePath('/repo/home', '/repo')).toBe('/home');
+    expect(stripBasePath('/repo/account/', '/repo')).toBe('/account/');
+  });
+
+  it('leaves paths outside the base path unchanged', () => {
+    expect(stripBasePath('/home', '/repo')).toBe('/home');
+    expect(stripBasePath('/repository/home', '/repo')).toBe('/repository/home');
+  });
+
+  it('is idempotent', () => {
+    const once = stripBasePath('/repo/home', '/repo');
+    expect(stripBasePath(once, '/repo')).toBe(once);
   });
 });

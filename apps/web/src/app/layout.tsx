@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Quicksand as Font } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
+import { AppShell } from '../components/AppShell';
 import { ServiceWorkerRegistrar } from '../components/ServiceWorkerRegistrar';
 import { Providers } from './providers';
 import { themeBackground } from './theme';
@@ -37,7 +38,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className={`${font.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
-          <Providers>{children}</Providers>
+          <Providers>
+            <AppShell>{children}</AppShell>
+          </Providers>
         </AppRouterCacheProvider>
         <ServiceWorkerRegistrar />
       </body>

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openAsUser } from './support';
 
 const restoreSnapshot = {
   version: 1,
@@ -18,7 +19,7 @@ const restoreSnapshot = {
 test('exports a backup and restores it after local changes', async ({
   page,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
   const activeItems = page.getByRole('list', { name: 'Active items' });
   const archivedItems = page.getByRole('list', { name: 'Archived items' });
   const exportButton = page.getByRole('button', { name: 'Export backup' });
@@ -135,7 +136,7 @@ test('copies and restores a transfer code through the clipboard', async ({
   page,
   context,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
   await context.grantPermissions(['clipboard-read', 'clipboard-write'], {
     origin: new URL(page.url()).origin,
   });
@@ -197,7 +198,7 @@ test('copies and restores a transfer code through the clipboard', async ({
 test('reports friendly errors for invalid backup files without opening the dialog', async ({
   page,
 }) => {
-  await page.goto('./');
+  await openAsUser(page);
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
@@ -246,7 +247,7 @@ test('disables transfer controls while a backup import is staging', async ({
       });
     };
   });
-  await page.goto('./');
+  await openAsUser(page);
 
   const exportButton = page.getByRole('button', { name: 'Export backup' });
   const importButton = page.getByRole('button', { name: 'Import backup' });
