@@ -2,7 +2,6 @@
 
 import { Container, Stack, Typography } from '@mui/material';
 import { AppLoadingOverlay } from '../../components/AppLoadingOverlay';
-import { BackupRestorePanel } from '../../components/BackupRestorePanel';
 import { ItemsView } from '../../components/ItemsView';
 import { useRequireUser } from '../../hooks/useRequireUser';
 
@@ -20,7 +19,6 @@ export default function HomePage() {
           Local-first items
         </Typography>
         <ItemsView />
-        <BackupRestorePanel />
       </Stack>
     </Container>
   );

@@ -75,9 +75,7 @@ export function InstallGuidance() {
           )}
 
           {outcome === 'dismissed' && (
-            <Alert severity="info">
-              No problem. You can install it later from Account.
-            </Alert>
+            <Alert severity="info">No problem. You can install it later.</Alert>
           )}
         </>
       )}

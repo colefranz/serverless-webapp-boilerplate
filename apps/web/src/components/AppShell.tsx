@@ -120,6 +120,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             {activeUser && (
               <Tabs
                 value={activeHref}
+                aria-label="Primary"
                 sx={{ display: { xs: 'none', md: 'flex' }, minHeight: 48 }}
               >
                 {NAV_ITEMS.map((item) => (
@@ -144,7 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 onClick={(event) =>
                   setMenuAnchorEl(event.currentTarget as HTMLElement)
                 }
-                sx={{ borderRadius: 999 }}
+                sx={{ borderRadius: 999, minHeight: 44, minWidth: 44 }}
               >
                 <Chip
                   avatar={
@@ -179,7 +180,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 </MenuItem>
                 <MenuItem onClick={handleLogout}>
                   <LogoutIcon fontSize="small" sx={{ mr: 1.5 }} />
-                  Logout
+                  Sign out
                 </MenuItem>
               </Menu>
             </>
@@ -204,6 +205,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {activeUser && (
         <Paper
+          component="nav"
+          aria-label="Primary"
           elevation={0}
           sx={{
             position: 'fixed',
@@ -232,6 +235,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 value={item.href}
                 label={item.label}
                 icon={item.icon}
+                aria-current={activeHref === item.href ? 'page' : undefined}
               />
             ))}
           </BottomNavigation>

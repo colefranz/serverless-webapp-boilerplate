@@ -22,8 +22,6 @@ test('exports a backup and restores it after local changes', async ({
   await openAsUser(page);
   const activeItems = page.getByRole('list', { name: 'Active items' });
   const archivedItems = page.getByRole('list', { name: 'Archived items' });
-  const exportButton = page.getByRole('button', { name: 'Export backup' });
-  await expect(exportButton).toBeVisible();
 
   await page
     .getByRole('textbox', { name: 'Name', exact: true })
@@ -52,6 +50,10 @@ test('exports a backup and restores it after local changes', async ({
     archivedItems.getByRole('heading', { name: 'Archived', level: 3 }),
   ).toBeVisible();
 
+  await page.goto('./account/');
+  const exportButton = page.getByRole('button', { name: 'Export backup' });
+  await expect(exportButton).toBeVisible();
+
   const downloadPromise = page.waitForEvent('download');
   await exportButton.click();
   const download = await downloadPromise;
@@ -64,6 +66,7 @@ test('exports a backup and restores it after local changes', async ({
     throw new Error('Expected a downloaded backup path');
   }
 
+  await page.goto('./home/');
   await page.getByRole('button', { name: 'Edit Keep me' }).click();
   await page
     .getByRole('textbox', { name: 'Edit name', exact: true })
@@ -79,8 +82,10 @@ test('exports a backup and restores it after local changes', async ({
     activeItems.getByRole('heading', { name: 'Extra', level: 3 }),
   ).toBeVisible();
 
+  await page.goto('./account/');
   const importInput = page.getByLabel('Import backup file');
   const dialog = page.getByRole('dialog');
+
   await importInput.setInputFiles(backupPath);
   await expect(dialog).toBeVisible();
   await expect(
@@ -93,6 +98,8 @@ test('exports a backup and restores it after local changes', async ({
 
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(dialog).toBeHidden();
+
+  await page.goto('./home/');
   await expect(
     activeItems.getByRole('heading', { name: 'Changed', level: 3 }),
   ).toBeVisible();
@@ -103,10 +110,13 @@ test('exports a backup and restores it after local changes', async ({
     activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
   ).toHaveCount(0);
 
+  await page.goto('./account/');
   await importInput.setInputFiles(backupPath);
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
+
+  await page.goto('./home/');
   await expect(
     activeItems.getByRole('heading', { name: 'Keep me', level: 3 }),
   ).toBeVisible();
@@ -141,6 +151,15 @@ test('copies and restores a transfer code through the clipboard', async ({
     origin: new URL(page.url()).origin,
   });
 
+  const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
+  const activeItems = page.getByRole('list', { name: 'Active items' });
+  await nameInput.fill('Copied item');
+  await page.getByRole('button', { name: 'Add item' }).click();
+  await expect(
+    activeItems.getByRole('heading', { name: 'Copied item', level: 3 }),
+  ).toBeVisible();
+
+  await page.goto('./account/');
   const codeField = page.getByRole('textbox', { name: 'Transfer code' });
   const restoreCodeButton = page.getByRole('button', { name: 'Restore code' });
   const pasteButton = page.getByRole('button', {
@@ -151,14 +170,6 @@ test('copies and restores a transfer code through the clipboard', async ({
   await codeField.fill('   ');
   await expect(restoreCodeButton).toBeDisabled();
   await codeField.fill('');
-
-  const nameInput = page.getByRole('textbox', { name: 'Name', exact: true });
-  const activeItems = page.getByRole('list', { name: 'Active items' });
-  await nameInput.fill('Copied item');
-  await page.getByRole('button', { name: 'Add item' }).click();
-  await expect(
-    activeItems.getByRole('heading', { name: 'Copied item', level: 3 }),
-  ).toBeVisible();
 
   await copyButton.click();
   await expect(
@@ -171,12 +182,14 @@ test('copies and restores a transfer code through the clipboard', async ({
   );
   expect(clipboardCode.startsWith('lfb1.')).toBe(true);
 
+  await page.goto('./home/');
   await nameInput.fill('Local extra');
   await page.getByRole('button', { name: 'Add item' }).click();
   await expect(
     activeItems.getByRole('heading', { name: 'Local extra', level: 3 }),
   ).toBeVisible();
 
+  await page.goto('./account/');
   await pasteButton.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -186,19 +199,21 @@ test('copies and restores a transfer code through the clipboard', async ({
   await expect(dialog.getByText('1 active and 0 archived')).toBeVisible();
   await dialog.getByRole('button', { name: 'Replace data' }).click();
   await expect(dialog).toBeHidden();
+  await expect(page.getByText('Transfer code restored.')).toBeVisible();
+
+  await page.goto('./home/');
   await expect(
     activeItems.getByRole('heading', { name: 'Copied item', level: 3 }),
   ).toBeVisible();
   await expect(
     activeItems.getByRole('heading', { name: 'Local extra', level: 3 }),
   ).toHaveCount(0);
-  await expect(page.getByText('Transfer code restored.')).toBeVisible();
 });
 
 test('reports friendly errors for invalid backup files without opening the dialog', async ({
   page,
 }) => {
-  await openAsUser(page);
+  await openAsUser(page, './account/');
   await expect(
     page.getByRole('button', { name: 'Export backup' }),
   ).toBeVisible();
@@ -247,7 +262,7 @@ test('disables transfer controls while a backup import is staging', async ({
       });
     };
   });
-  await openAsUser(page);
+  await openAsUser(page, './account/');
 
   const exportButton = page.getByRole('button', { name: 'Export backup' });
   const importButton = page.getByRole('button', { name: 'Import backup' });
