@@ -19,10 +19,10 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 
 ## `@branz/local-first` dependency
 
-`@branz/local-first` is consumed from the `v0.2.0` GitHub release tarball:
+`@branz/local-first` is consumed from the `0.2.0` GitHub release tarball:
 
 ```json
-"@branz/local-first": "https://github.com/colefranz/local-first/releases/download/v0.2.0/branz-local-first-0.2.0.tgz"
+"@branz/local-first": "https://github.com/colefranz/local-first/releases/download/0.2.0/branz-local-first-0.2.0.tgz"
 ```
 
 The tarball contains the built `dist/`, so installs need no git dependency or SSH/HTTPS URL rewriting. It is package-schema-agnostic and provides storage, settings, snapshot lifecycle, restore, and backup mechanisms only. Domain logic, snapshot shape, storage schema, merge/redaction policy, restore messages, and React wiring stay app-owned in `@branz/contracts` and `apps/web/src/core`.
