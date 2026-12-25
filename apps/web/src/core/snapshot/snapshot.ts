@@ -5,14 +5,15 @@ import {
   type StorageSnapshot,
 } from '@branz/contracts';
 import {
-  createSnapshotEvents,
+  createSnapshotEngine,
   type SnapshotEvents,
+  type SnapshotKeyPolicy,
   type SnapshotTransportCapability,
-} from '@branz/local-first/backup';
+} from '@branz/local-first/snapshot';
 import { APP_ERROR_CODES, AppError } from '../app-error';
 import type { Storage } from '../storage';
 
-export type { SnapshotTransportCapability };
+export type { SnapshotKeyPolicy, SnapshotTransportCapability };
 
 export const EMPTY_SNAPSHOT_WARNING = 'This snapshot contains no items.';
 
@@ -44,13 +45,6 @@ export interface StagedSnapshot {
   readonly warnings: readonly string[];
 }
 
-export interface SnapshotKeyPolicy {
-  forTransport(
-    snapshot: StorageSnapshot,
-    capability: SnapshotTransportCapability,
-  ): StorageSnapshot;
-}
-
 export interface SnapshotApplyOutcome {
   readonly counts: SnapshotCounts;
 }
@@ -70,7 +64,7 @@ export interface SnapshotService {
   normalize(snapshot: StorageSnapshot): StorageSnapshot;
   equal(left: StorageSnapshot, right: StorageSnapshot): boolean;
   reconcile(local: StorageSnapshot, incoming: StorageSnapshot): StorageSnapshot;
-  readonly keyPolicy: SnapshotKeyPolicy;
+  readonly keyPolicy: SnapshotKeyPolicy<StorageSnapshot>;
   stage(value: unknown): Promise<StagedSnapshot>;
   apply(value: unknown): Promise<SnapshotApplyOutcome>;
   subscribe(listener: SnapshotAppliedListener): () => void;
@@ -308,91 +302,58 @@ function stageWarnings(items: readonly ItemRecord[]): string[] {
   return [];
 }
 
-function isolateListener(
-  listener: SnapshotAppliedListener,
-): SnapshotAppliedListener {
-  return async (event) => {
-    try {
-      await listener(event);
-    } catch {
-      // Listener failures must not reject a committed apply or skip later listeners.
-    }
-  };
-}
-
 export function createSnapshotService(
   storage: Storage,
   options: SnapshotServiceOptions = {},
 ): SnapshotService {
-  const events = options.events ?? createSnapshotEvents<SnapshotAppliedEvent>();
-  const keyPolicy: SnapshotKeyPolicy = { forTransport };
-
-  function validationCeiling(): Date {
-    return new Date(storage.clock.nextTimestamp());
-  }
-
-  function parseSnapshot(value: unknown): StorageSnapshot {
-    const ceiling = validationCeiling();
-    return normalizeSnapshot(validateSnapshot(value, { now: ceiling }), {
-      now: ceiling,
-    });
-  }
-
-  async function exportLocal(): Promise<StorageSnapshot> {
-    const contents = await storage.snapshot.readAll();
-    return normalizeSnapshot({
-      version: STORAGE_SNAPSHOT_VERSION,
-      exportedAt: storage.clock.nextTimestamp(),
-      items: contents.items,
-    });
-  }
-
-  async function stage(value: unknown): Promise<StagedSnapshot> {
-    const snapshot = parseSnapshot(value);
-    const contents = await storage.snapshot.readAll();
-    const local = normalizeSnapshot({
-      version: STORAGE_SNAPSHOT_VERSION,
-      exportedAt: snapshot.exportedAt,
-      items: contents.items,
-    });
-
-    return {
-      snapshot,
-      counts: snapshotCounts(snapshot),
-      localCounts: snapshotCounts(local),
-      changes: countChanges(local.items, snapshot.items),
-      warnings: stageWarnings(snapshot.items),
-    };
-  }
-
-  async function apply(value: unknown): Promise<SnapshotApplyOutcome> {
-    const snapshot = parseSnapshot(value);
-
-    await storage.snapshot.replaceAll(
-      { items: snapshot.items },
-      { origin: 'remote' },
-    );
-    const outcome: SnapshotApplyOutcome = {
-      counts: snapshotCounts(snapshot),
-    };
-    try {
-      await events.emit({ snapshot, outcome });
-    } catch {
-      // The apply already committed; notification failures must not reject it.
-    }
-    return outcome;
-  }
-
-  return {
-    exportLocal,
-    validate: (value) => validateSnapshot(value, { now: validationCeiling() }),
-    normalize: (snapshot) =>
-      normalizeSnapshot(snapshot, { now: validationCeiling() }),
+  return createSnapshotEngine<
+    StorageSnapshot,
+    StagedSnapshot,
+    void,
+    SnapshotApplyOutcome,
+    SnapshotAppliedEvent
+  >({
+    clock: storage.clock,
+    validationCeiling: () => new Date(storage.clock.nextTimestamp()),
+    parse: (value, context) => validateSnapshot(value, { now: context.now }),
+    normalize: (snapshot, context) =>
+      normalizeSnapshot(snapshot, { now: context.now }),
+    exportLocal: async (exportedAt) => {
+      const contents = await storage.snapshot.readAll();
+      return normalizeSnapshot({
+        version: STORAGE_SNAPSHOT_VERSION,
+        exportedAt,
+        items: contents.items,
+      });
+    },
     equal: snapshotsEqual,
     reconcile: reconcileSnapshots,
-    keyPolicy,
-    stage,
-    apply,
-    subscribe: (listener) => events.subscribe(isolateListener(listener)),
-  };
+    forTransport,
+    replaceLocal: (snapshot, writeOptions) =>
+      storage.snapshot.replaceAll(
+        { items: snapshot.items },
+        { origin: writeOptions.origin },
+      ),
+    stage: async (snapshot) => {
+      const contents = await storage.snapshot.readAll();
+      const local = normalizeSnapshot({
+        version: STORAGE_SNAPSHOT_VERSION,
+        exportedAt: snapshot.exportedAt,
+        items: contents.items,
+      });
+
+      return {
+        snapshot,
+        counts: snapshotCounts(snapshot),
+        localCounts: snapshotCounts(local),
+        changes: countChanges(local.items, snapshot.items),
+        warnings: stageWarnings(snapshot.items),
+      };
+    },
+    outcome: (snapshot) => ({
+      counts: snapshotCounts(snapshot),
+    }),
+    event: (snapshot, outcome) => ({ snapshot, outcome }),
+    events: options.events,
+  });
 }
