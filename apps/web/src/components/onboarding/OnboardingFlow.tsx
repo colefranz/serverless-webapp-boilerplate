@@ -156,7 +156,7 @@ export function OnboardingFlow({
                 <Typography variant="caption" color="text.secondary">
                   {`Step ${clampedIndex + 1} of ${steps.length}`}
                 </Typography>
-                {clampedIndex === 0 && (
+                {clampedIndex === 0 && currentStep.id !== 'finish' && (
                   <IconButton
                     aria-label="Exit onboarding"
                     onClick={exit}

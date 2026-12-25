@@ -105,7 +105,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Stack
               direction="row"
               component={Link}
-              href="/"
+              href={activeUser ? '/home' : '/'}
               sx={{
                 alignItems: 'center',
                 color: 'inherit',
@@ -118,22 +118,24 @@ export function AppShell({ children }: { children: ReactNode }) {
               </Typography>
             </Stack>
             {activeUser && (
-              <Tabs
-                value={activeHref}
+              <Box
+                component="nav"
                 aria-label="Primary"
-                sx={{ display: { xs: 'none', md: 'flex' }, minHeight: 48 }}
+                sx={{ display: { xs: 'none', md: 'flex' } }}
               >
-                {NAV_ITEMS.map((item) => (
-                  <Tab
-                    key={item.href}
-                    component={Link}
-                    href={item.href}
-                    value={item.href}
-                    label={item.label}
-                    sx={{ minHeight: 48 }}
-                  />
-                ))}
-              </Tabs>
+                <Tabs value={activeHref} sx={{ minHeight: 48 }}>
+                  {NAV_ITEMS.map((item) => (
+                    <Tab
+                      key={item.href}
+                      component={Link}
+                      href={item.href}
+                      value={item.href}
+                      label={item.label}
+                      sx={{ minHeight: 48 }}
+                    />
+                  ))}
+                </Tabs>
+              </Box>
             )}
           </Stack>
           {activeUser && (
@@ -176,7 +178,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                   onClick={() => setMenuAnchorEl(null)}
                 >
                   <SettingsIcon fontSize="small" sx={{ mr: 1.5 }} />
-                  Settings
+                  Account
                 </MenuItem>
                 <MenuItem onClick={handleLogout}>
                   <LogoutIcon fontSize="small" sx={{ mr: 1.5 }} />
@@ -218,12 +220,11 @@ export function AppShell({ children }: { children: ReactNode }) {
             pb: SAFE_AREA_BOTTOM,
             pl: SAFE_AREA_LEFT,
             pr: SAFE_AREA_RIGHT,
+            border: 0,
             borderTop: 1,
-            borderRight: 0,
-            borderBottom: 0,
-            borderLeft: 0,
             borderColor: 'divider',
             borderRadius: 0,
+            boxShadow: 'none',
           }}
         >
           <BottomNavigation value={activeHref} showLabels>
