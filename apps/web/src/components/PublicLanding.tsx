@@ -1,11 +1,13 @@
 import {
   Box,
+  Button,
   Card,
   CardContent,
   Container,
   Stack,
   Typography,
 } from '@mui/material';
+import Link from 'next/link';
 import { withBasePath } from '../lib/base-path';
 
 const FEATURES = [
@@ -43,12 +45,23 @@ export function PublicLanding() {
           A local-first, browser-only item list that keeps your data on your own
           device.
         </Typography>
+        <Button
+          component={Link}
+          href="/onboarding"
+          variant="contained"
+          size="large"
+          fullWidth
+        >
+          Get started
+        </Button>
       </Stack>
       <Stack spacing={2} sx={{ mt: 4 }}>
         {FEATURES.map((feature) => (
           <Card key={feature.title} variant="outlined">
             <CardContent>
-              <Typography variant="subtitle1">{feature.title}</Typography>
+              <Typography component="h2" variant="subtitle1">
+                {feature.title}
+              </Typography>
               <Typography variant="body2" color="text.secondary">
                 {feature.description}
               </Typography>

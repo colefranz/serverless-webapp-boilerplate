@@ -12,6 +12,7 @@ test('shows the landing without app chrome when signed out', async ({
       level: 1,
     }),
   ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Get started' })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'Home' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^Account for / })).toHaveCount(
     0,
