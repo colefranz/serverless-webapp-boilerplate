@@ -10,6 +10,10 @@ A local-first, browser-only Next.js 16 static-export PWA. User records live in I
 - `@branz/local-first` for storage, settings, snapshot lifecycle, restore, and backup mechanisms
 - Vitest unit/integration tests, Playwright E2E, Service Worker precache, web manifest
 
+## Theme
+
+The MUI dark theme, Quicksand typography, and shared component styling live in `apps/web/src/app/theme.ts`. Palette tokens live in `apps/web/src/lib/theme-colors.ts`; update `primary` and `secondary` there to rebrand the app, and `canvas` to change the web manifest and browser theme color.
+
 ## Prerequisites
 
 - Node.js matching `.nvmrc` (`lts/lithium`; root `engines` requires Node 26 or newer)

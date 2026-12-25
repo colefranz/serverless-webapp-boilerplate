@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Quicksand as Font } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { AppRouterCacheProvider } from '@mui/material-nextjs/v16-appRouter';
 import { ServiceWorkerRegistrar } from '../components/ServiceWorkerRegistrar';
@@ -6,6 +7,13 @@ import { Providers } from './providers';
 import { themeBackground } from './theme';
 import { withBasePath } from '../lib/base-path';
 import './globals.css';
+
+const font = Font({
+  weight: '500',
+  subsets: ['latin'],
+  display: 'swap',
+  variable: '--app-font-face',
+});
 
 export const metadata: Metadata = {
   title: 'Local-first items',
@@ -26,7 +34,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="h-full antialiased">
+    <html lang="en" className={`${font.variable} h-full antialiased`}>
       <body className="min-h-full flex flex-col">
         <AppRouterCacheProvider options={{ enableCssLayer: true }}>
           <Providers>{children}</Providers>
