@@ -7,7 +7,7 @@ A local-first, browser-only Next.js 16 static-export PWA. User records live in I
 - Next.js 16 App Router with `output: 'export'` and `trailingSlash: true`
 - React 19, MUI 9 + Emotion, Tailwind CSS 4 (mobile-first)
 - Zod 4 contracts (`@branz/contracts`) and TanStack Query 5
-- `@branz/local-first` for storage, settings, and backup mechanisms
+- `@branz/local-first` for storage, settings, snapshot lifecycle, restore, and backup mechanisms
 - Vitest unit/integration tests, Playwright E2E, Service Worker precache, web manifest
 
 ## Prerequisites
@@ -19,13 +19,13 @@ Install with `npm ci`. The `@branz/contracts` `prepare` script builds its `dist`
 
 ## `@branz/local-first` dependency
 
-`@branz/local-first` is consumed as a GitHub dependency pinned to commit `83162ca55898925ce728d2cd348ecda8a9a3e97c`:
+`@branz/local-first` is consumed from the `v0.2.0` GitHub release tarball:
 
 ```json
-"@branz/local-first": "git+https://github.com/colefranz/local-first.git#83162ca55898925ce728d2cd348ecda8a9a3e97c"
+"@branz/local-first": "https://github.com/colefranz/local-first/releases/download/v0.2.0/branz-local-first-0.2.0.tgz"
 ```
 
-It is package-schema-agnostic and provides storage, settings, and backup mechanisms only. Domain logic, snapshot shape, and storage schema stay app-owned in `@branz/contracts` and `apps/web/src/core`.
+The tarball contains the built `dist/`, so installs need no git dependency or SSH/HTTPS URL rewriting. It is package-schema-agnostic and provides storage, settings, snapshot lifecycle, restore, and backup mechanisms only. Domain logic, snapshot shape, storage schema, merge/redaction policy, restore messages, and React wiring stay app-owned in `@branz/contracts` and `apps/web/src/core`.
 
 ## Scripts
 
@@ -79,6 +79,8 @@ Playwright's web server builds the contracts and web export and starts the previ
 ## Snapshots, backups, and secrets
 
 - Snapshots contain only storage records and their tombstones; no secrets and no device settings. The allowed `storageSnapshotSchema` fields are `version`, `exportedAt`, and each item's `id`, `name`, `notes`, `createdAt`, `updatedAt`, and `deletedAt`.
+- `createSnapshotEngine` from `@branz/local-first/snapshot` owns export timestamping, validation-ceiling orchestration, staged parsing, apply ordering, and applied events; app callbacks in `core/snapshot/snapshot.ts` own schema, merge, key policy, and preview/outcome shapes.
+- `createRestoreController` owns restore state and stale-request protection; `hooks/useSnapshotRestore.ts` adapts it to React and `core/snapshot/restore-messages.ts` supplies app-owned messages and error mapping.
 - File and clipboard transports declare `carriesSecrets: true`. The clipboard transport encodes snapshots as `lfb1.` transfer codes.
 - `snapshot.keyPolicy.forTransport(snapshot, capability)` returns the snapshot unchanged when `carriesSecrets` is true. Otherwise it validates with `storageSnapshotSchema` (throwing `InvalidSnapshotError` on failure) and returns a fresh object containing only the allowlisted fields, stripping unknown fields without mutating the input.
 - Device settings use `localStorage` via `@branz/local-first/settings` and are excluded from snapshots.

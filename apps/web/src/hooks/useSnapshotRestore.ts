@@ -1,25 +1,19 @@
 'use client';
 
+import {
+  createRestoreController,
+  INITIAL_RESTORE_STATE,
+  type RestoreBusyState,
+  type RestoreState,
+  type RestoreStageOptions,
+} from '@branz/local-first/snapshot';
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 import type { StagedSnapshot } from '../core/snapshot';
 import {
-  INITIAL_RESTORE_STATE,
-  SNAPSHOT_APPLY_ERROR,
-  SNAPSHOT_GENERIC_ERROR,
-  SNAPSHOT_STAGE_ERROR,
-  createRestoreController,
+  SNAPSHOT_RESTORE_MESSAGES,
   snapshotErrorMessage,
-  type RestoreBusyState,
-  type RestoreStageOptions,
-} from '../lib/snapshot/restore-controller';
+} from '../core/snapshot/restore-messages';
 import { useStorageState } from '../lib/storage/storage-context';
-
-export {
-  SNAPSHOT_APPLY_ERROR,
-  SNAPSHOT_GENERIC_ERROR,
-  SNAPSHOT_STAGE_ERROR,
-  snapshotErrorMessage,
-};
 
 export interface UseSnapshotRestoreOptions {
   readonly successNotice?: string;
@@ -37,10 +31,6 @@ export interface UseSnapshotRestoreResult {
     readRaw: () => Promise<unknown>,
     options?: RestoreStageOptions,
   ) => Promise<void>;
-  readonly stage: (
-    raw: unknown,
-    options?: RestoreStageOptions,
-  ) => Promise<void>;
   readonly apply: () => Promise<void>;
   readonly cancel: () => void;
   readonly fail: (error: unknown, fallback?: string) => void;
@@ -52,12 +42,21 @@ const noopSubscribe = () => () => undefined;
 export function useSnapshotRestore(
   options: UseSnapshotRestoreOptions = {},
 ): UseSnapshotRestoreResult {
-  const { successNotice = 'Backup restored.' } = options;
+  const { successNotice = SNAPSHOT_RESTORE_MESSAGES.success } = options;
   const storage = useStorageState();
   const snapshot = storage.status === 'ready' ? storage.runtime.snapshot : null;
   const controller = useMemo(
     () =>
-      snapshot ? createRestoreController({ snapshot, successNotice }) : null,
+      snapshot
+        ? createRestoreController({
+            snapshot: {
+              stage: (value) => snapshot.stage(value),
+              apply: (staged) => snapshot.apply(staged.snapshot),
+            },
+            messages: { ...SNAPSHOT_RESTORE_MESSAGES, success: successNotice },
+            errorMessage: snapshotErrorMessage,
+          })
+        : null,
     [snapshot, successNotice],
   );
 
@@ -73,10 +72,9 @@ export function useSnapshotRestore(
       controller ? controller.subscribe(listener) : noopSubscribe(),
     [controller],
   );
-  const getSnapshot = useCallback(
-    () => (controller ? controller.getState() : INITIAL_RESTORE_STATE),
-    [controller],
-  );
+  const getSnapshot = useCallback((): RestoreState<StagedSnapshot> => {
+    return controller ? controller.getState() : INITIAL_RESTORE_STATE;
+  }, [controller]);
   const state = useSyncExternalStore(
     subscribe,
     getSnapshot,
@@ -90,20 +88,13 @@ export function useSnapshotRestore(
         : Promise.resolve(),
     [controller],
   );
-  const stage = useCallback(
-    (raw: unknown, stageOptions?: RestoreStageOptions) =>
-      runStage(async () => raw, {
-        fallback: SNAPSHOT_STAGE_ERROR,
-        ...stageOptions,
-      }),
-    [runStage],
-  );
   const apply = useCallback(
-    () => (controller ? controller.apply() : Promise.resolve()),
+    () =>
+      controller ? controller.apply().then(() => undefined) : Promise.resolve(),
     [controller],
   );
   const cancel = useCallback(() => {
-    controller?.cancel();
+    controller?.reset();
   }, [controller]);
   const fail = useCallback(
     (error: unknown, fallback?: string) => {
@@ -124,7 +115,6 @@ export function useSnapshotRestore(
     notice: state.notice,
     source: state.source,
     runStage,
-    stage,
     apply,
     cancel,
     fail,

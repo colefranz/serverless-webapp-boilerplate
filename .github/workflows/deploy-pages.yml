@@ -24,10 +24,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Use HTTPS for GitHub git dependencies
-        run: |
-          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
-          git config --global --add url."https://github.com/".insteadOf git@github.com:
       - run: npm ci
       - uses: actions/configure-pages@v6
         id: pages
@@ -49,10 +45,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Use HTTPS for GitHub git dependencies
-        run: |
-          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
-          git config --global --add url."https://github.com/".insteadOf git@github.com:
       - run: npm ci
       - run: npm run format:check
       - run: npm run lint -w web
@@ -70,10 +62,6 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
-      - name: Use HTTPS for GitHub git dependencies
-        run: |
-          git config --global url."https://github.com/".insteadOf ssh://git@github.com/
-          git config --global --add url."https://github.com/".insteadOf git@github.com:
       - run: npm ci
       - uses: actions/configure-pages@v6
         id: pages
